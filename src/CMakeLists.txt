@@ -1,10 +1,7 @@
-llama_add_compile_flags()
+cmake_minimum_required(VERSION 3.14)
+project(llama.cpp C CXX)
 
-#
-# libraries
-#
-
-# llama
+set(LLAMA_INSTALL_VERSION 0.3.0)
 
 file(GLOB LLAMA_MODELS_SOURCES "models/*.cpp")
 
@@ -46,12 +43,11 @@ add_library(llama
 set_target_properties(llama PROPERTIES
     VERSION ${LLAMA_INSTALL_VERSION}
     SOVERSION 0
-    MACHO_CURRENT_VERSION 0 # keep macOS linker from seeing oversized version number
 )
 
-target_include_directories(llama PRIVATE .)
+target_include_directories(llama PRIVATE . ../common)
 target_include_directories(llama PUBLIC ../include)
-target_compile_features   (llama PRIVATE cxx_std_17) # don't bump
+target_compile_features   (llama PRIVATE cxx_std_17)
 
 target_link_libraries(llama PUBLIC ggml)
 
@@ -60,3 +56,20 @@ if (BUILD_SHARED_LIBS)
     target_compile_definitions(llama PRIVATE LLAMA_BUILD)
     target_compile_definitions(llama PUBLIC  LLAMA_SHARED)
 endif()
+
+if (LLAMA_BUILD_SERVER)
+    add_subdirectory(tools/server)
+endif()
+if (LLAMA_BUILD_CLI)
+    add_subdirectory(tools/cli)
+endif()
+if (LLAMA_BUILD_BENCH)
+    add_subdirectory(tools/bench)
+endif()
+
+# llama-ui-assets: UI assets for the server
+add_custom_target(llama-ui-assets ALL
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/assets
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/tools/server/assets ${CMAKE_CURRENT_BINARY_DIR}/assets
+    COMMENT "Copying UI assets"
+)
