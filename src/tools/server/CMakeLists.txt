@@ -1,3 +1,13 @@
+# This directory is a stale snapshot copy of the canonical tools/server.
+# The top-level tools/ directory already defines server-context, llama-server
+# (and the llama-ui dependencies). Skip this copy when that definition is
+# available so add_subdirectory(tools/server) from src/CMakeLists.txt cannot
+# redefine those targets. Keep the copy usable when configuring this snapshot
+# standalone, where the canonical tools/server does not exist.
+if (EXISTS "${CMAKE_SOURCE_DIR}/tools/server/CMakeLists.txt")
+    return()
+endif()
+
 include_directories(${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR})
 
 # server-context containing the core server logic, used by llama-server and CLI
