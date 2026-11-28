@@ -296,8 +296,6 @@ static llama_model * llama_model_mapping(llm_arch arch, const llama_model_params
             return new llama_model_pangu_embed(params);
         case LLM_ARCH_QWEN3NEXT:
             return new llama_model_qwen3next(params);
-        case LLM_ARCH_K2_HORIZON:
-            return new llama_model_k2_horizon(params);
         case LLM_ARCH_QWEN35:
             return new llama_model_qwen35(params);
         case LLM_ARCH_QWEN35MOE:
@@ -2602,8 +2600,6 @@ llama_rope_type llama_model_rope_type(const llama_model * model) {
         case LLM_ARCH_QWEN35MOE:
         case LLM_ARCH_QWEN4EXP:
             return LLAMA_ROPE_TYPE_IMROPE;
-        case LLM_ARCH_K2_HORIZON:
-            return LLAMA_ROPE_TYPE_NEOX;
 
         case LLM_ARCH_GLM4:
             return model->hparams.use_mrope() ? LLAMA_ROPE_TYPE_MROPE : LLAMA_ROPE_TYPE_NORM;
