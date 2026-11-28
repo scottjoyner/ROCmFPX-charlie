@@ -60,3 +60,10 @@ class MellumModel(TextModel):
                 return
 
         yield from super().modify_tensors(data_torch, name, bid)
+
+    def prepare_tensors(self):
+        if self._experts is not None:
+            unprocessed = [k for d in self._experts for k in d.keys()]
+            if unprocessed:
+                raise ValueError(f"Unprocessed expert tensors: {unprocessed}")
+        super().prepare_tensors()
