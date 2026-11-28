@@ -9,7 +9,7 @@ on:
         type: string
   push:
     branches:
-      - master
+      - main
     paths: [
       '.github/workflows/server-webui.yml',
       'tools/server/webui/**.*',
