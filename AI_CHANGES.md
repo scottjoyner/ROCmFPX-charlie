@@ -193,3 +193,35 @@ byte 2: v2[5:4] | v3[5:0]<<2
 *(Repeat per file. Keep entries factual. Do not remove or rewrite earlier sessions.)*
 
 -->
+
+## Session 003 — 2026-11-28
+
+**Scope:** Build/gate fixes for the in-flight Muse Glimmer model support; validation of the uncommitted tree.
+
+### `src/llama-arch.h`, `src/llama-arch.cpp`
+
+| Fix | Detail |
+|-----|--------|
+| Duplicate tensor enum | Removed the second `LLM_TENSOR_SSM_F`/`SSM_G` declarations and their duplicate name/info map entries; these tensors already exist in this fork for bailingmoe3. Duplicate enum values broke every C++ translation unit. |
+
+### `src/llama-model-saver.cpp`
+
+| Fix | Detail |
+|-----|--------|
+| Saver skip list | Added `LLM_ARCH_COHERE2MOE`, `LLM_ARCH_BAILING_HYBRID` (arch names only, no runtime model class here) and `LLM_ARCH_MUSE_GLIMMER` (needs `attention.sliding_window_pattern`, which the saver cannot persist) so synthetic round-trips do not attempt unsupported saves. |
+
+### `tests/test-llama-archs.cpp`
+
+| Fix | Detail |
+|-----|--------|
+| Synthetic fixture skip | Skipped `cohere2moe`/`bailing-hybrid` in the backend-config loop; `llama_model_saver_supports_arch()` only gates the round-trip path, so fixture generation still tried to load archs with no runtime model class. |
+
+### Validation
+
+| Check | Result |
+|-------|--------|
+| CMake CPU configure + build (`llama`, `mtmd`, `llama-common`, `test-chat`, `test-llama-archs`, `test-chat-template`, `test-chat-peg-parser`) | passed |
+| `ctest -R 'test-chat$|test-llama-archs|test-chat-template|test-chat-peg-parser'` | 4/4 passed |
+| `python3 -m py_compile` on changed/untracked converter files; `scripts/check-release-recipe-map.py` | passed |
+| `scripts/check-rocmfpx-reference.sh`, `scripts/check-rocmfp2-reference.sh` | passed |
+| HIP/gfx1151 build | not run — heavy GPU/HIP compile; CPU build and reference probes used instead |

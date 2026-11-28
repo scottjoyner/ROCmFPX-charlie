@@ -21,6 +21,11 @@ bool llama_model_saver_supports_arch(llm_arch arch) {
         case LLM_ARCH_GEMMA3:
         case LLM_ARCH_GEMMA3N:
         case LLM_ARCH_COHERE2:
+        // Architecture names registered for converter/tensor metadata only; no runtime model class in this fork.
+        case LLM_ARCH_COHERE2MOE:
+        case LLM_ARCH_BAILING_HYBRID:
+        // Needs attention.sliding_window_pattern, which add_kv_from_model() cannot persist.
+        case LLM_ARCH_MUSE_GLIMMER:
         case LLM_ARCH_OLMO2:
         case LLM_ARCH_BITNET:
         case LLM_ARCH_T5:

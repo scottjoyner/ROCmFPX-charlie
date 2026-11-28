@@ -581,6 +581,11 @@ static int test_backends(const llm_arch target_arch, const size_t seed, const gg
         if (arch == LLM_ARCH_EAGLE3 || arch == LLM_ARCH_DFLASH) {
             continue;
         }
+        // These arch names are registered for converter/tensor metadata only; this fork has no
+        // runtime model implementation for them, so synthetic fixtures cannot be loaded.
+        if (arch == LLM_ARCH_COHERE2MOE || arch == LLM_ARCH_BAILING_HYBRID) {
+            continue;
+        }
 
         const bool encode = arch == LLM_ARCH_T5 || arch == LLM_ARCH_DREAM || arch == LLM_ARCH_LLADA || arch == LLM_ARCH_LLADA_MOE || arch == LLM_ARCH_RND1;
         for (bool moe : {false, true}) {
