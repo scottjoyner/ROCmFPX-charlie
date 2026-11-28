@@ -193,3 +193,28 @@ byte 2: v2[5:4] | v3[5:0]<<2
 *(Repeat per file. Keep entries factual. Do not remove or rewrite earlier sessions.)*
 
 -->
+
+## Session 003 — 2026-11-28
+
+**Scope:** Audit of the consolidated HIP runtime fixes at HEAD; completed the F32-staged src1 handling in the cuBLAS fallback path.
+
+### `ggml/src/ggml-cuda/ggml-cuda.cu`
+
+| Fix | Line(s) | Detail |
+|-----|---------|--------|
+| F32 fallback GEMM src1 type handling | ~2065 | `ggml_cuda_op_mul_mat()` stages every non-F32 src1 into an F32 buffer, but the F32 cuBLAS fallback re-converted that buffer with `ggml_get_to_fp32_cuda(src1->type)`. For BF16/quantized src1 this reinterpreted F32 bits as the source type and corrupted MUL_MAT. The staged buffer is now used directly; the redundant temporary was removed. This completes the type fix started for the FP16/BF16 GEMM branches in 27b5da5. |
+
+### `tests/test-mul-mat-f32-bf16.cpp`, `tests/CMakeLists.txt`
+
+| Fix | Detail |
+|-----|--------|
+| Focused ROCm reproducer | New GPU test computes F32 x BF16 MUL_MAT on the selected non-CPU backend and compares against a host-side reference; skips cleanly when no GPU backend exists. Reproduces the defect (max abs error 153.25) before the fix and passes (error 0) after it. |
+
+### Validation
+
+| Check | Result |
+|-------|--------|
+| HIP/gfx1151 Release build of `test-backend-ops` and `test-mul-mat-f32-bf16` | passed |
+| `test-mul-mat-f32-bf16` on ROCm0 | PASS after fix; FAIL (error 153.25) before fix |
+| `test-backend-ops test -b ROCm0 -o MUL_MAT` | 1327/1327 passed |
+| `test-backend-ops test -b ROCm0 -o MUL_MAT_ID` | 1320/1320 passed |
