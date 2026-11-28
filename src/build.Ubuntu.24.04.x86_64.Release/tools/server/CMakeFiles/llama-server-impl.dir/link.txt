@@ -1,0 +1,2 @@
+/usr/bin/ar qc libllama-server-impl.a "CMakeFiles/llama-server-impl.dir/server.cpp.o" "CMakeFiles/llama-server-impl.dir/server-http.cpp.o" "CMakeFiles/llama-server-impl.dir/server-models.cpp.o"
+/usr/bin/ranlib libllama-server-impl.a

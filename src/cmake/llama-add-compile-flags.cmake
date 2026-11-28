@@ -1,0 +1,5 @@
+function(llama_add_compile_flags)
+    if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+        target_compile_options(llama PRIVATE -Wno-unused-function -Wno-unused-parameter -Wno-sign-compare -Wno-maybe-uninitialized)
+    endif()
+endfunction()

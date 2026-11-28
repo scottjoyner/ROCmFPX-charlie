@@ -1,0 +1,1 @@
+/usr/bin/c++ -O3 -DNDEBUG "CMakeFiles/llama-server.dir/main.cpp.o" -o llama-server  libllama-server-impl.a libserver-context.a -lllama-common -lmtmd -lllama-ui -lcpp-httplib 
