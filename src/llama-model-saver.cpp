@@ -276,7 +276,35 @@ void llama_model_saver::add_kv_from_model() {
     add_kv(LLM_KV_ATTENTION_GATE_LORA_RANK,          hparams.n_lora_gate);
     add_kv(LLM_KV_ATTENTION_RELATIVE_BUCKETS_COUNT,  hparams.n_rel_attn_bkts);
     add_kv(LLM_KV_ATTENTION_SLIDING_WINDOW,          hparams.n_swa);
-    // add_kv(LLM_KV_ATTENTION_SLIDING_WINDOW_PATTERN,  ???);
+    // Preserve the SWA pattern: loaders accept either a scalar period or a per-layer
+    // array, so write a period when the saved layers follow one and an array otherwise.
+    if (hparams.is_swa_any()) {
+        uint32_t swa_period = 0;
+        for (uint32_t p = 2; p <= hparams.n_layer; ++p) {
+            bool matches = true;
+            for (uint32_t il = 0; il < hparams.n_layer; ++il) {
+                const bool swa = hparams.swa_layers[il] != 0;
+                if (swa != (il % p < p - 1)) {
+                    matches = false;
+                    break;
+                }
+            }
+            if (matches) {
+                swa_period = p;
+                break;
+            }
+        }
+        if (swa_period != 0) {
+            add_kv(LLM_KV_ATTENTION_SLIDING_WINDOW_PATTERN, swa_period);
+        } else {
+            std::vector<uint32_t> swa_layers;
+            swa_layers.reserve(hparams.n_layer);
+            for (uint32_t il = 0; il < hparams.n_layer; ++il) {
+                swa_layers.push_back(hparams.swa_layers[il]);
+            }
+            add_kv(LLM_KV_ATTENTION_SLIDING_WINDOW_PATTERN, swa_layers);
+        }
+    }
     add_kv(LLM_KV_ATTENTION_SCALE,                   hparams.f_attention_scale);
     add_kv(LLM_KV_ATTENTION_OUTPUT_SCALE,            hparams.f_attn_out_scale);
     add_kv(LLM_KV_ATTENTION_VALUE_SCALE,             hparams.f_attn_value_scale);
@@ -289,7 +317,25 @@ void llama_model_saver::add_kv_from_model() {
     add_kv(LLM_KV_ATTENTION_INDEXER_HEAD_COUNT,      hparams.indexer_n_head);
     add_kv(LLM_KV_ATTENTION_INDEXER_KEY_LENGTH,      hparams.indexer_head_size);
     add_kv(LLM_KV_ATTENTION_INDEXER_TOP_K,           hparams.indexer_top_k);
+    add_kv(LLM_KV_HYPER_CONNECTION_COUNT,           hparams.n_hc);
     add_kv(LLM_KV_HYPER_CONNECTION_LOW_RANK,        hparams.hc_low_rank); // qwen4exp
+
+    // qwen4exp derives its recurrent/full-attention layer pattern from an interval
+    // that is not stored in hparams; persist the resolved pattern so a saved model
+    // loads with the same layer types (and therefore the same tensors) as the source.
+    if (model->arch == LLM_ARCH_QWEN4EXP) {
+        std::vector<uint32_t> recurrent_layers;
+        std::vector<uint32_t> compress_ratios;
+        compress_ratios.reserve(hparams.n_layer);
+        for (uint32_t il = 0; il < hparams.n_layer; ++il) {
+            if (hparams.recurrent_layer_arr[il]) {
+                recurrent_layers.push_back(il);
+            }
+            compress_ratios.push_back(hparams.attn_compress_ratio[il]);
+        }
+        add_kv(LLM_KV_ATTENTION_RECURRENT_LAYERS, recurrent_layers);
+        add_kv(LLM_KV_ATTENTION_COMPRESS_RATIOS, compress_ratios);
+    }
 
     // the PLE group only means anything whole: write all of it or none
     if (hparams.ple_n_heads > 0) {

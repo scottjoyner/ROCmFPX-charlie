@@ -179,7 +179,9 @@ static gguf_context_ptr get_gguf_ctx(const llm_arch arch, const bool moe) {
             || arch == LLM_ARCH_GLM_DSA
             || arch == LLM_ARCH_KIMI_LINEAR
             || arch == LLM_ARCH_BAILINGMOE3
-            || arch == LLM_ARCH_MISTRAL4) {
+            || arch == LLM_ARCH_MISTRAL4
+            || arch == LLM_ARCH_INSTELLA
+            || arch == LLM_ARCH_BAILING_HYBRID) {
         ms.add_kv(LLM_KV_ATTENTION_KEY_LENGTH,       uint32_t(576));
         ms.add_kv(LLM_KV_ATTENTION_VALUE_LENGTH,     uint32_t(512));
         ms.add_kv(LLM_KV_ROPE_DIMENSION_COUNT,       uint32_t(64));
@@ -268,6 +270,7 @@ static gguf_context_ptr get_gguf_ctx(const llm_arch arch, const bool moe) {
     ms.add_kv(LLM_KV_SSM_GROUP_COUNT,           arch == LLM_ARCH_PLAMO2 ? 0 : uint32_t(2));
     ms.add_kv(LLM_KV_KDA_HEAD_DIM,              uint32_t(128));
     ms.add_kv(LLM_KV_KDA_GATE_LOWER_BOUND,      0.9f);
+    ms.add_kv(LLM_KV_KDA_LOWER_BOUND,           arch == LLM_ARCH_BAILING_HYBRID ? -0.9f : 0.9f);
     ms.add_kv(LLM_KV_WKV_HEAD_SIZE,             n_embd/n_head);
     ms.add_kv(LLM_KV_SHORTCONV_L_CACHE,         uint32_t(3));
 
@@ -368,6 +371,10 @@ static bool moe_mandatory(const llm_arch arch) {
         case LLM_ARCH_QWEN3VLMOE:
         case LLM_ARCH_QWEN35MOE:
         case LLM_ARCH_QWEN4EXP:
+        case LLM_ARCH_COHERE2MOE:
+        case LLM_ARCH_INSTELLA:
+        case LLM_ARCH_BAILING_HYBRID:
+        case LLM_ARCH_MELLUM:
         case LLM_ARCH_PHIMOE:
         case LLM_ARCH_DBRX:
         case LLM_ARCH_OLMOE:
@@ -441,6 +448,9 @@ static bool arch_supported(const llm_arch arch) {
     }
     if (arch == LLM_ARCH_DIFFUSION_GEMMA) {
         return false; // block-diffusion arch on the Gemma4 backbone; needs canvas/ISWA fixture params
+    }
+    if (arch == LLM_ARCH_INSTELLA || arch == LLM_ARCH_BAILING_HYBRID || arch == LLM_ARCH_ZAYA) {
+        return false; // FIXME: synthetic fixture lacks the production MLA/CCA cache metadata these archs need
     }
     if (arch == LLM_ARCH_LLAMA_EMBED || arch == LLM_ARCH_GEMMA_EMBEDDING || arch == LLM_ARCH_T5ENCODER) {
         return false; // FIXME Embedding (?) models produce inconsistent results.

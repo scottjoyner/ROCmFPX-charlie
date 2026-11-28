@@ -57,19 +57,6 @@ if (BUILD_SHARED_LIBS)
     target_compile_definitions(llama PUBLIC  LLAMA_SHARED)
 endif()
 
-if (LLAMA_BUILD_SERVER)
-    add_subdirectory(tools/server)
-endif()
-if (LLAMA_BUILD_CLI)
-    add_subdirectory(tools/cli)
-endif()
-if (LLAMA_BUILD_BENCH)
-    add_subdirectory(tools/bench)
-endif()
-
-# llama-ui-assets: UI assets for the server
-add_custom_target(llama-ui-assets ALL
-    COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/assets
-    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/tools/server/assets ${CMAKE_CURRENT_BINARY_DIR}/assets
-    COMMENT "Copying UI assets"
-)
+# Tools (server, cli, bench) are registered by the top-level tools/ directory;
+# registering the copies under src/tools here as well would create duplicate
+# CMake targets (server-context, llama-server, ...).
