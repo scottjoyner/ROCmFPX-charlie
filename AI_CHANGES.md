@@ -220,6 +220,7 @@ byte 2: v2[5:4] | v3[5:0]<<2
 |-----|--------|
 | Row validation check | Added `check_row_data_validation()`: confirms each `rocmfpx_validate_row_data_*()` accepts valid scales and zero bytes, rejects misaligned sizes, and rejects invalid UE4M3 bytes (`0x7f`, `0x80`, `0xff`) in both scale slots of FP2/FP3/FP6 and the single scale of FP8/ROCmI4. |
 | Batch stride check | Added `check_batch_quantize_row_strides()`: asserts two-row `rocmfpx_quantize_fp2/fp3/fp6/fp8/i4()` results match per-row reference output byte-for-byte, covering multi-row stride math and returned byte counts. |
+| Non-finite input check | Added `check_non_finite_inputs()`: verifies NaN/Inf inputs do not change selected scale bytes and dequantize to finite values for ROCmFP3/ROCmI4, while finite entries reconstruct identically. |
 
 ### `gguf-py/tests/test_rocmfpx_quants.py`
 
@@ -233,3 +234,19 @@ byte 2: v2[5:4] | v3[5:0]<<2
 |-------|--------|
 | `scripts/check-rocmfpx-reference.sh` | passed (all existing plus new validation/stride checks) |
 | `PYTHONPATH=gguf-py python3 -m pytest gguf-py/tests -q` | passed: 13 tests, 273 subtests |
+
+## Session 005 — 2026-11-28
+
+**Scope:** Follow-up non-finite input regression in the ROCmFPX CPU reference check.
+
+### `ggml/rocmfpx/test_rocmfpx.c`
+
+| Fix | Detail |
+|-----|--------|
+| Non-finite robustness | `check_non_finite_inputs()` pins the behaviour that NaN/Inf values are excluded from scale selection and map to finite codes; finite values in the same block decode identically to a row where the non-finite entries are zeroed. |
+
+### Validation
+
+| Check | Result |
+|-------|--------|
+| `scripts/check-rocmfpx-reference.sh` | passed |

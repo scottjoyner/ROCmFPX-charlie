@@ -246,6 +246,56 @@ static void check_row_data_validation(void) {
     printf("ROCmFPX row validation: scale bytes and block alignment covered\n");
 }
 
+static void check_non_finite_inputs(void) {
+    enum { N = QK_ROCMFPX };
+
+    float src[N];
+    float clean[N];
+    float out[N];
+    float clean_out[N];
+    block_rocmfp3 q3[1];
+    block_rocmfp3 qc3[1];
+    block_rocmi4 qi4[1];
+    block_rocmi4 qci4[1];
+
+    fill_row(src, N);
+    src[3]  = INFINITY;
+    src[11] = -INFINITY;
+    src[17] = NAN;
+    memcpy(clean, src, sizeof(clean));
+    clean[3] = clean[11] = clean[17] = 0.0f;
+
+    // Non-finite inputs must not influence scale selection: replacing them
+    // with zero has to produce the identical scale bytes and finite codes.
+    rocmfpx_quantize_row_fp3_ref(src,   q3,  N);
+    rocmfpx_quantize_row_fp3_ref(clean, qc3, N);
+    assert(q3->e[0] == qc3->e[0] && q3->e[1] == qc3->e[1]);
+
+    rocmfpx_quantize_row_i4_ref(src,   qi4,  N);
+    rocmfpx_quantize_row_i4_ref(clean, qci4, N);
+    assert(qi4->e == qci4->e);
+
+    rocmfpx_dequantize_row_fp3(q3, out, N);
+    rocmfpx_dequantize_row_fp3(qc3, clean_out, N);
+    for (int i = 0; i < N; ++i) {
+        assert(isfinite(out[i]));
+        if (i != 3 && i != 11 && i != 17) {
+            assert(out[i] == clean_out[i]);
+        }
+    }
+
+    rocmfpx_dequantize_row_i4(qi4, out, N);
+    rocmfpx_dequantize_row_i4(qci4, clean_out, N);
+    for (int i = 0; i < N; ++i) {
+        assert(isfinite(out[i]));
+        if (i != 3 && i != 11 && i != 17) {
+            assert(out[i] == clean_out[i]);
+        }
+    }
+
+    printf("ROCmFPX non-finite inputs: scale selection and dequant stay finite\n");
+}
+
 #define CHECK_BATCH_QUANTIZE(NAME, BATCH_FN, ROW_FN, BLOCK) do {              \
     enum { N = QK_ROCMFPX };                                                  \
     float src[2*N];                                                           \
@@ -376,6 +426,7 @@ int main(void) {
     check_scale_table_against_public_conversion();
     check_row_data_validation();
     check_batch_quantize_row_strides();
+    check_non_finite_inputs();
 
     return 0;
 }
