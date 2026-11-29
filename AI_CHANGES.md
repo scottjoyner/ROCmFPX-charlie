@@ -218,3 +218,28 @@ byte 2: v2[5:4] | v3[5:0]<<2
 | `test-mul-mat-f32-bf16` on ROCm0 | PASS after fix; FAIL (error 153.25) before fix |
 | `test-backend-ops test -b ROCm0 -o MUL_MAT` | 1327/1327 passed |
 | `test-backend-ops test -b ROCm0 -o MUL_MAT_ID` | 1320/1320 passed |
+
+---
+
+## Session 004 — 2026-11-28
+
+**Scope:** CPU-only lint hardening: bring `gguf_writer.py` into the existing flake8 CI gate.
+
+### `gguf-py/gguf/gguf_writer.py`
+
+| Fix | Detail |
+|-----|--------|
+| E301 blank lines | Added the missing blank line between `add_hyper_connection_low_rank`/`add_ple_layers` (~L961) and between `add_ple_image_token_id`/`add_attention_scale` (~L991); only two remaining E301 violations in the file. |
+
+### `.github/workflows/python-lint.yml`
+
+| Fix | Detail |
+|-----|--------|
+| Lint coverage | Added `gguf-py/gguf/gguf_writer.py` to the `flake8` `path:` list so the two fixed violations cannot regress. |
+
+### Validation
+
+| Check | Result |
+|-------|--------|
+| `flake8 gguf-py/gguf/constants.py gguf-py/gguf/gguf_writer.py gguf-py/gguf/quants.py gguf-py/tests/test_quants.py` | passed (0 findings, flake8 7.5.0 + flake8-no-print 0.1.1) |
+| `python3 -c "import ast; ast.parse(...)"` on `gguf_writer.py` | passed |
