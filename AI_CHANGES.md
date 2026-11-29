@@ -218,3 +218,37 @@ byte 2: v2[5:4] | v3[5:0]<<2
 | `test-mul-mat-f32-bf16` on ROCm0 | PASS after fix; FAIL (error 153.25) before fix |
 | `test-backend-ops test -b ROCm0 -o MUL_MAT` | 1327/1327 passed |
 | `test-backend-ops test -b ROCm0 -o MUL_MAT_ID` | 1320/1320 passed |
+
+---
+
+## Session 004 — 2026-11-28
+
+**Scope:** Recovery pass after node x1-370 was lost. Audited modular conversion paths for silent fallbacks when tokenizer/config inputs are missing or unreadable.
+
+### `conversion/zaya.py`
+
+| Fix | Line(s) | Detail |
+|-----|---------|--------|
+| Fail-closed tokenizer load | 20-29 | `ZayaModel.__init__` swallowed every `LlamaHfVocab` failure and fell back to the config `vocab_size`. Added `_load_tokenizer_vocab_size()`, which raises `ValueError` naming `tokenizer.json` when the tokenizer cannot be loaded. This matches `set_vocab()`, which already requires `LlamaHfVocab`, so conversion no longer prepares tensors with an unverified vocab size. |
+
+### `tests/test_zaya_tokenizer_required.py`
+
+| Fix | Detail |
+|-----|--------|
+| Focused regression check | New standalone check verifies that both a missing and an invalid `tokenizer.json` produce a clear `ValueError` naming the file, instead of silently continuing. |
+
+### Audit notes
+
+| Path | Finding |
+|------|---------|
+| `conversion/qwen4exp.py` `_image_token_id()` | Has a silent `except Exception: return None` around `config.json`, but the module cannot be imported at HEAD (`conversion.qwen` / `conversion.qwen3vl` are absent). Left untouched rather than adding an untestable change. |
+| `conversion/base.py` `load_hparams()` | Logs the `AutoConfig` failure, then reads `config.json`; a missing/unreadable file already raises with its path. No change needed. |
+| `conversion/deepseek.py` chat-template fallback | Already raises `FileNotFoundError` with the fallback template path. No change needed. |
+
+### Validation
+
+| Check | Result |
+|-------|--------|
+| `python3 tests/test_zaya_tokenizer_required.py` | passed (missing and unreadable tokenizer cases) |
+| `python3 tests/test_mellum_unprocessed_experts.py` | passed (no regression) |
+| `python3 -m py_compile conversion/zaya.py tests/test_zaya_tokenizer_required.py` | passed |
