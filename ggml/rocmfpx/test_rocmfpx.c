@@ -4,6 +4,7 @@
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 
 static void fill_row(float * x, int n) {
     for (int i = 0; i < n; ++i) {
@@ -182,6 +183,43 @@ static void check_fp2_swar_codebook(void) {
     printf("ROCmFP2 Vulkan SWAR: all 256 packed bytes match {-4,-1,1,4}\n");
 }
 
+static void check_scale_table_against_public_conversion(void) {
+    // rocmfpx.c keeps two copies of the UE4M3 scale table: the public decoder
+    // and the precomputed lookup used by quantize/dequantize. Compare them for
+    // every byte, and confirm the table stays strictly increasing so the
+    // nearest-scale binary search keeps working.
+    float prev = -1.0f;
+
+    for (int e = 0; e < 256; ++e) {
+        const uint8_t byte = (uint8_t) e;
+        const float expected = rocmfpx_ue4m3_to_fp32(byte);
+
+        assert(rocmfpx_scale_is_valid(byte) == (e <= 0x7e));
+
+        if (e <= 0x7e) {
+            assert(expected > prev);
+            prev = expected;
+        } else {
+            assert(expected == 0.0f);
+        }
+
+        block_rocmfp8 block;
+        memset(&block, 0, sizeof(block));
+        block.e = byte;
+        for (int i = 0; i < QS_ROCMFP8; ++i) {
+            block.qs[i] = (int8_t) ((i % 3) - 1);
+        }
+
+        float out[QK_ROCMFP8];
+        rocmfpx_dequantize_row_fp8(&block, out, QK_ROCMFP8);
+        for (int i = 0; i < QK_ROCMFP8; ++i) {
+            assert(out[i] == (float) block.qs[i] * expected);
+        }
+    }
+
+    printf("ROCmFPX UE4M3 scale table: 127 valid scales match public conversion\n");
+}
+
 int main(void) {
     enum { N = 64 };
 
@@ -244,6 +282,7 @@ int main(void) {
     check_weighted_imatrix_fp8();
     check_weighted_imatrix_i4();
     check_fp2_swar_codebook();
+    check_scale_table_against_public_conversion();
 
     return 0;
 }

@@ -193,3 +193,19 @@ byte 2: v2[5:4] | v3[5:0]<<2
 *(Repeat per file. Keep entries factual. Do not remove or rewrite earlier sessions.)*
 
 -->
+
+## Session 003 — 2026-11-28
+
+**Scope:** CPU-only regression coverage for the duplicated UE4M3 scale table used by ROCmFPX quantization.
+
+### `ggml/rocmfpx/test_rocmfpx.c`
+
+| Fix | Detail |
+|-----|--------|
+| Scale table check | Added `check_scale_table_against_public_conversion()`: verifies all 127 valid scale bytes match `rocmfpx_ue4m3_to_fp32()` through the FP8 dequant path, invalid bytes decode to zero, and valid scales stay strictly increasing (binary-search precondition). Runs in the existing reference check; no build system changes. |
+
+### Validation
+
+| Check | Result |
+|-------|--------|
+| `scripts/check-rocmfpx-reference.sh` | passed |
