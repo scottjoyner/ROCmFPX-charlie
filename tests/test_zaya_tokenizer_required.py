@@ -51,6 +51,11 @@ def main() -> None:
         (zaya.dir_model / "tokenizer.json").write_text("{not json", encoding="utf-8")
         expect_error("unreadable tokenizer.json", load_vocab_size, "tokenizer.json")
 
+        # Present and valid JSON, but not a usable HF tokenizer (e.g. a partial
+        # write that still parses): LlamaHfVocab raises KeyError/TypeError here.
+        (zaya.dir_model / "tokenizer.json").write_text('{"vocab": []}', encoding="utf-8")
+        expect_error("tokenizer.json without model", load_vocab_size, "tokenizer.json")
+
         # Good tokenizer: the vocab size is returned verbatim, not wrapped.
         original = gguf.vocab.LlamaHfVocab
 
