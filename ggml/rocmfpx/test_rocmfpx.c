@@ -183,6 +183,97 @@ static void check_fp2_swar_codebook(void) {
     printf("ROCmFP2 Vulkan SWAR: all 256 packed bytes match {-4,-1,1,4}\n");
 }
 
+static void check_row_data_validation(void) {
+    typedef bool (*validate_fn)(const void *, size_t);
+
+    static const struct {
+        const char * name;
+        validate_fn validate;
+        size_t block_size;
+        size_t scale0;
+        size_t scale1;
+    } cases[] = {
+        {"ROCmFP2", rocmfpx_validate_row_data_fp2, sizeof(block_rocmfp2), QS_ROCMFP2, QS_ROCMFP2 + 1},
+        {"ROCmFP3", rocmfpx_validate_row_data_fp3, sizeof(block_rocmfp3), QS_ROCMFP3, QS_ROCMFP3 + 1},
+        {"ROCmFP6", rocmfpx_validate_row_data_fp6, sizeof(block_rocmfp6), QS_ROCMFP6, QS_ROCMFP6 + 1},
+        {"ROCmFP8", rocmfpx_validate_row_data_fp8, sizeof(block_rocmfp8), QS_ROCMFP8, 0},
+        {"ROCmI4",  rocmfpx_validate_row_data_i4,  sizeof(block_rocmi4),  QS_ROCMI4,  0},
+    };
+
+    enum { NB = 3 };
+    uint8_t data[NB * sizeof(block_rocmfp8)];
+
+    for (size_t c = 0; c < sizeof(cases)/sizeof(cases[0]); ++c) {
+        const size_t nbytes = NB * cases[c].block_size;
+        assert(nbytes <= sizeof(data));
+
+        memset(data, 0x5a, sizeof(data));
+        for (int i = 0; i < NB; ++i) {
+            uint8_t * block = data + i*cases[c].block_size;
+            block[cases[c].scale0] = 0x40;
+            if (cases[c].scale1) {
+                block[cases[c].scale1] = 0x40;
+            }
+        }
+
+        assert(cases[c].validate(data, nbytes));
+        assert(cases[c].validate(data, 0));
+        assert(!cases[c].validate(data, nbytes - 1));
+        assert(!cases[c].validate(data, nbytes + 1));
+
+        // Every byte above the valid UE4M3 range must be rejected, in either
+        // scale slot of the last block, with the rest of the row untouched.
+        uint8_t * last = data + (NB - 1)*cases[c].block_size;
+        const uint8_t saved0 = last[cases[c].scale0];
+        const uint8_t saved1 = cases[c].scale1 ? last[cases[c].scale1] : 0;
+
+        const uint8_t invalid[] = {0x7f, 0x80, 0xff};
+        for (size_t i = 0; i < sizeof(invalid); ++i) {
+            last[cases[c].scale0] = invalid[i];
+            assert(!cases[c].validate(data, nbytes));
+            if (cases[c].scale1) {
+                last[cases[c].scale0] = saved0;
+                last[cases[c].scale1] = invalid[i];
+                assert(!cases[c].validate(data, nbytes));
+                last[cases[c].scale1] = saved1;
+            }
+        }
+
+        last[cases[c].scale0] = saved0;
+        assert(cases[c].validate(data, nbytes));
+    }
+
+    printf("ROCmFPX row validation: scale bytes and block alignment covered\n");
+}
+
+#define CHECK_BATCH_QUANTIZE(NAME, BATCH_FN, ROW_FN, BLOCK) do {              \
+    enum { N = QK_ROCMFPX };                                                  \
+    float src[2*N];                                                           \
+    uint8_t batch[2*sizeof(BLOCK)];                                           \
+    BLOCK row0[1];                                                            \
+    BLOCK row1[1];                                                            \
+                                                                              \
+    fill_row(src, N);                                                         \
+    fill_row(src + N, N);                                                     \
+                                                                              \
+    assert((BATCH_FN)(src, batch, 2, N, NULL) == sizeof(batch));              \
+    (ROW_FN)(src,    row0, N);                                                \
+    (ROW_FN)(src + N, row1, N);                                               \
+    assert(memcmp(batch, row0, sizeof(row0)) == 0);                           \
+    assert(memcmp(batch + sizeof(row0), row1, sizeof(row1)) == 0);            \
+    printf("%s batch quantize: two rows use disjoint row strides\n", NAME);   \
+} while (0)
+
+static void check_batch_quantize_row_strides(void) {
+    CHECK_BATCH_QUANTIZE("ROCmFP2", rocmfpx_quantize_fp2, rocmfpx_quantize_row_fp2_ref, block_rocmfp2);
+    CHECK_BATCH_QUANTIZE("ROCmFP3", rocmfpx_quantize_fp3, rocmfpx_quantize_row_fp3_ref, block_rocmfp3);
+    CHECK_BATCH_QUANTIZE("ROCmFP6", rocmfpx_quantize_fp6, rocmfpx_quantize_row_fp6_ref, block_rocmfp6);
+    CHECK_BATCH_QUANTIZE("ROCmFP8", rocmfpx_quantize_fp8, rocmfpx_quantize_row_fp8_ref, block_rocmfp8);
+    CHECK_BATCH_QUANTIZE("ROCmI4",  rocmfpx_quantize_i4,  rocmfpx_quantize_row_i4_ref,  block_rocmi4);
+}
+
+#undef CHECK_BATCH_QUANTIZE
+
 static void check_scale_table_against_public_conversion(void) {
     // rocmfpx.c keeps two copies of the UE4M3 scale table: the public decoder
     // and the precomputed lookup used by quantize/dequantize. Compare them for
@@ -283,6 +374,8 @@ int main(void) {
     check_weighted_imatrix_i4();
     check_fp2_swar_codebook();
     check_scale_table_against_public_conversion();
+    check_row_data_validation();
+    check_batch_quantize_row_strides();
 
     return 0;
 }

@@ -209,3 +209,27 @@ byte 2: v2[5:4] | v3[5:0]<<2
 | Check | Result |
 |-------|--------|
 | `scripts/check-rocmfpx-reference.sh` | passed |
+
+## Session 004 — 2026-11-28
+
+**Scope:** Expand CPU-only contract coverage for ROCmFPX block validation, batch quantize row strides, and Python GGUF quant-type layouts.
+
+### `ggml/rocmfpx/test_rocmfpx.c`
+
+| Fix | Detail |
+|-----|--------|
+| Row validation check | Added `check_row_data_validation()`: confirms each `rocmfpx_validate_row_data_*()` accepts valid scales and zero bytes, rejects misaligned sizes, and rejects invalid UE4M3 bytes (`0x7f`, `0x80`, `0xff`) in both scale slots of FP2/FP3/FP6 and the single scale of FP8/ROCmI4. |
+| Batch stride check | Added `check_batch_quantize_row_strides()`: asserts two-row `rocmfpx_quantize_fp2/fp3/fp6/fp8/i4()` results match per-row reference output byte-for-byte, covering multi-row stride math and returned byte counts. |
+
+### `gguf-py/tests/test_rocmfpx_quants.py`
+
+| Fix | Detail |
+|-----|--------|
+| New hermetic test module | Covers GGUF block sizes for all ROCmFP4/FPX/ROCmI4 types, the full 256-byte UE4M3 scale decode table, signed codes and both scale halves for Q6/Q3, invalid scales decoding to zero, signed-nibble ROCmI4 layout, and shape helper round trips with partial-block rejection. No libggml dependency. |
+
+### Validation
+
+| Check | Result |
+|-------|--------|
+| `scripts/check-rocmfpx-reference.sh` | passed (all existing plus new validation/stride checks) |
+| `PYTHONPATH=gguf-py python3 -m pytest gguf-py/tests -q` | passed: 13 tests, 273 subtests |
