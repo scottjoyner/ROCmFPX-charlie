@@ -1,0 +1,57 @@
+name: Check workflow branch triggers
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/*.yml'
+  pull_request:
+    paths:
+      - '.github/workflows/*.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  check-branches:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Active workflows must not target master
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          bad = []
+          master_ref = "refs/heads/" + "master"
+          for path in sorted(Path(".github/workflows").glob("*.yml")):
+              lines = path.read_text(encoding="utf-8").splitlines()
+              branch_indent = None
+              for n, line in enumerate(lines, 1):
+                  stripped = line.strip()
+                  indent = len(line) - len(line.lstrip())
+                  if re.match(r"^branches\s*:", stripped):
+                      inline = stripped.split(":", 1)[1].strip()
+                      if re.search(r"\bmaster\b", inline):
+                          bad.append(f"{path}:{n}: master in inline branches filter")
+                      branch_indent = indent if not inline else None
+                      continue
+                  if branch_indent is not None:
+                      if not stripped or stripped.startswith("#"):
+                          continue
+                      if indent <= branch_indent:
+                          branch_indent = None
+                      elif stripped.startswith("-") and re.search(r"\bmaster\b", stripped):
+                          bad.append(f"{path}:{n}: master in branches filter")
+                  if master_ref in line:
+                      bad.append(f"{path}:{n}: master ref in expression")
+
+          if bad:
+              raise SystemExit("Active workflows must target main:\n" + "\n".join(bad))
+          print("OK: no active workflow targets master")
+          PY
