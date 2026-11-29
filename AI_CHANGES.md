@@ -218,3 +218,28 @@ byte 2: v2[5:4] | v3[5:0]<<2
 | `test-mul-mat-f32-bf16` on ROCm0 | PASS after fix; FAIL (error 153.25) before fix |
 | `test-backend-ops test -b ROCm0 -o MUL_MAT` | 1327/1327 passed |
 | `test-backend-ops test -b ROCm0 -o MUL_MAT_ID` | 1320/1320 passed |
+
+## Session 004 — 2026-11-28
+
+**Scope:** Close the loop on the CI branch-trigger fix: document the unlogged commit and add a guard so the regression cannot silently return.
+
+### `.github/workflows/check-workflow-triggers.yml`
+
+| Fix | Detail |
+|-----|--------|
+| Branch-trigger regression check | New lightweight workflow, triggered on push/PR changes to `.github/workflows/*.yml` and by `workflow_dispatch`. An inline Python check scans every active workflow for `master` entries in `branches:` filters (block or inline) and for `refs/heads/master` expressions. The check fails the job with file:line details if any are found. Disabled `.yml.disabled` files are out of scope. |
+
+### `AI_CHANGES.md`
+
+| Fix | Detail |
+|-----|--------|
+| Missing session entry | Commit `cb44bccd4` switched 23 active workflows from `master` to `main` but did not append the required change-log entry. This session records that fix along with the new guard. |
+
+### Validation
+
+| Check | Result |
+|-------|--------|
+| YAML parse of new workflow | passed |
+| Guard against current `.github/workflows/*.yml` | passed (no active workflow targets master) |
+| Guard against synthetic workflow with `branches: [master]` | failed as expected, reporting the offending file/line |
+| `git status --short` before branching | clean |
