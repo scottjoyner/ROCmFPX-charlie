@@ -252,3 +252,22 @@ byte 2: v2[5:4] | v3[5:0]<<2
 | `python3 tests/test_zaya_tokenizer_required.py` | passed (missing and unreadable tokenizer cases) |
 | `python3 tests/test_mellum_unprocessed_experts.py` | passed (no regression) |
 | `python3 -m py_compile conversion/zaya.py tests/test_zaya_tokenizer_required.py` | passed |
+
+---
+
+## Session 005 — 2026-11-28
+
+**Scope:** Review3 pass. Expanded flake8 coverage to the newly added GGUF tests.
+
+### `.github/workflows/python-lint.yml`
+
+| Fix | Detail |
+|-----|--------|
+| Lint newly added GGUF tests | Added `gguf-py/tests/test_nvfp4.py` and `gguf-py/tests/test_reader.py` to the flake8 job path. These tests landed in earlier merges but were never linted by CI. Ported from `ci/parallel-enhance-20261128-w9`. |
+
+### Validation
+
+| Check | Result |
+|-------|--------|
+| `python3 -m flake8 gguf-py/gguf/constants.py gguf-py/gguf/quants.py gguf-py/tests/test_quants.py gguf-py/tests/test_nvfp4.py gguf-py/tests/test_reader.py` | newly added files clean; only pre-existing E301 in `constants.py:206` remains (owned by a sibling branch, intentionally not touched here) |
+| `git diff --check` | passed |
