@@ -17,12 +17,16 @@ class ZayaModel(TextModel):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._experts: dict[int, dict[str, Tensor]] | None = {}
-        self._tokenizer_vocab_size: int | None = None
+        self._tokenizer_vocab_size: int | None = self._load_tokenizer_vocab_size()
+
+    def _load_tokenizer_vocab_size(self) -> int:
+        from gguf.vocab import LlamaHfVocab
+
+        tokenizer_path = self.dir_model / "tokenizer.json"
         try:
-            from gguf.vocab import LlamaHfVocab
-            self._tokenizer_vocab_size = LlamaHfVocab(self.dir_model).vocab_size
-        except Exception:
-            pass
+            return LlamaHfVocab(self.dir_model).vocab_size
+        except Exception as e:
+            raise ValueError(f"Cannot load Zaya tokenizer from {tokenizer_path}: {e}") from e
 
     def set_gguf_parameters(self):
         super().set_gguf_parameters()
