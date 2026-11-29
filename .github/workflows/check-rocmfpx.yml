@@ -16,6 +16,7 @@ on:
       - 'scripts/sweep-rocmfpx-*.sh'
       - 'scripts/build-rocmfpx-*.sh'
       - 'docs/recipes/**'
+      - 'tests/test_check_rocmfpx_reference_script.py'
       - '.github/workflows/check-rocmfpx.yml'
   pull_request:
     paths:
@@ -28,6 +29,7 @@ on:
       - 'scripts/sweep-rocmfpx-*.sh'
       - 'scripts/build-rocmfpx-*.sh'
       - 'docs/recipes/**'
+      - 'tests/test_check_rocmfpx_reference_script.py'
       - '.github/workflows/check-rocmfpx.yml'
 
 concurrency:
@@ -57,6 +59,9 @@ jobs:
           for s in scripts/check-rocmfpx-*.sh scripts/sweep-rocmfpx-*.sh scripts/build-rocmfpx-*.sh; do
             bash -n "$s"
           done
+
+      - name: ROCmFPX reference script contract
+        run: python3 tests/test_check_rocmfpx_reference_script.py
 
       - name: Released model recipe map
         run: python3 scripts/check-release-recipe-map.py
