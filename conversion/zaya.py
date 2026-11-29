@@ -7,7 +7,7 @@ import torch
 if TYPE_CHECKING:
     from torch import Tensor
 
-from .base import LazyTorchTensor, ModelBase, TextModel, gguf, logger
+from .base import ModelBase, TextModel, gguf, logger
 
 
 @ModelBase.register("ZayaModel", "ZayaForCausalLM")
@@ -17,17 +17,27 @@ class ZayaModel(TextModel):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._experts: dict[int, dict[str, Tensor]] | None = {}
-        self._tokenizer_vocab_size: int | None = None
+        self._tokenizer_vocab_size: int = self._load_tokenizer_vocab_size()
+
+    def _load_tokenizer_vocab_size(self) -> int:
+        """Return the tokenizer's vocab size, failing closed if it is unusable.
+
+        A missing or malformed tokenizer.json used to be swallowed here, leaving
+        the config vocab_size as an unverified fallback. Zaya's set_vocab()
+        requires the HF vocab too, so proceeding with that fallback could emit
+        an embedding table inconsistent with the written vocabulary.
+        """
+        from gguf.vocab import LlamaHfVocab
+
+        tokenizer_path = self.dir_model / "tokenizer.json"
         try:
-            from gguf.vocab import LlamaHfVocab
-            self._tokenizer_vocab_size = LlamaHfVocab(self.dir_model).vocab_size
-        except Exception:
-            pass
+            return LlamaHfVocab(self.dir_model).vocab_size
+        except Exception as e:
+            raise ValueError(f"Cannot load Zaya tokenizer from {tokenizer_path}: {e}") from e
 
     def set_gguf_parameters(self):
         super().set_gguf_parameters()
-        vocab_size = self._tokenizer_vocab_size if self._tokenizer_vocab_size is not None else self.hparams["vocab_size"]
-        self.gguf_writer.add_vocab_size(vocab_size)
+        self.gguf_writer.add_vocab_size(self._tokenizer_vocab_size)
 
         n_ff = self.hparams.get("ffn_hidden_size", 4096) // 2
         self.gguf_writer.add_feed_forward_length(n_ff)
