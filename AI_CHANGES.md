@@ -271,3 +271,25 @@ byte 2: v2[5:4] | v3[5:0]<<2
 |-------|--------|
 | `python3 -m flake8 gguf-py/gguf/constants.py gguf-py/gguf/quants.py gguf-py/tests/test_quants.py gguf-py/tests/test_nvfp4.py gguf-py/tests/test_reader.py` | newly added files clean; only pre-existing E301 in `constants.py:206` remains (owned by a sibling branch, intentionally not touched here) |
 | `git diff --check` | passed |
+
+---
+
+## Session 006 — 2026-11-28
+
+**Scope:** Finish the flake8 pass left open by Session 005.
+
+### Fixes
+
+| File | Detail |
+|------|--------|
+| `gguf-py/gguf/constants.py` | Added the missing blank line before `class PLE` (E301 at line 206). |
+| `gguf-py/gguf/gguf_writer.py` | Added two missing blank lines before `add_ple_layers` and `add_attention_scale` (E301 at lines 963/993). |
+| `.github/workflows/python-lint.yml` | Added `gguf-py/gguf/gguf_writer.py` to the flake8 job path so the fixes stay covered. |
+
+### Validation
+
+| Check | Result |
+|-------|--------|
+| `python3 -m flake8 <full lint path>` | passed, 0 findings |
+| `python3 -m pytest -q gguf-py/tests` | 25 passed, 23 subtests passed |
+| `git diff --check` | passed |

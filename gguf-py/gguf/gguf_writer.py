@@ -960,6 +960,7 @@ class GGUFWriter:
 
     def add_hyper_connection_low_rank(self, value: int) -> None:
         self.add_uint32(Keys.HyperConnection.LOW_RANK.format(arch=self.arch), value)
+
     def add_ple_layers(self, values: Sequence[int]) -> None:
         self.add_array(Keys.PLE.LAYERS.format(arch=self.arch), values)
 
@@ -990,6 +991,7 @@ class GGUFWriter:
 
     def add_ple_image_token_id(self, value: int) -> None:
         self.add_uint32(Keys.PLE.IMAGE_TOKEN_ID.format(arch=self.arch), value)
+
     def add_attention_scale(self, value: float) -> None:
         self.add_float32(Keys.Attention.SCALE.format(arch=self.arch), value)
 
