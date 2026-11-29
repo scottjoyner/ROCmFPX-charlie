@@ -243,3 +243,31 @@ byte 2: v2[5:4] | v3[5:0]<<2
 | Guard against current `.github/workflows/*.yml` | passed (no active workflow targets master) |
 | Guard against synthetic workflow with `branches: [master]` | failed as expected, reporting the offending file/line |
 | `git status --short` before branching | clean |
+
+---
+
+## Session 007 — 2026-11-29
+
+**Scope:** Enhance the x1-370 recovery work (fail-closed tokenizer conversion) on this merge branch. No SensorGraph/MCP artifacts were present at this HEAD, so the recovery hardening was integrated and extended with hermetic CPU-only coverage.
+
+### `conversion/zaya.py`
+
+| Fix | Line(s) | Detail |
+|-----|---------|--------|
+| Fail-closed tokenizer load | 18-35 | Ported and extended the x1-370 recovery fix: `ZayaModel.__init__` no longer swallows every `LlamaHfVocab` failure. `_load_tokenizer_vocab_size()` raises `ValueError` naming `tokenizer.json`, so a missing or malformed tokenizer cannot silently fall back to the config vocab size (which would risk an embedding table inconsistent with the written vocabulary). |
+| Removed dead fallback | 40 | `set_gguf_parameters()` now writes `self._tokenizer_vocab_size` directly; the `is not None` / `hparams["vocab_size"]` fallback is unreachable once loading fails closed. |
+| Unused import | 10 | Dropped unused `LazyTorchTensor` import (flake8 F401). |
+
+### `tests/test_zaya_tokenizer_required.py`
+
+| Fix | Detail |
+|-----|--------|
+| New hermetic regression test | Covers missing `tokenizer.json`, malformed JSON, a stubbed successful load returning the tokenizer vocab verbatim, and that `set_gguf_parameters()` writes that value instead of the config fallback. Uses a temporary directory and a stub `LlamaHfVocab`; no GPU or model files needed. |
+
+### Validation
+
+| Check | Result |
+|-------|--------|
+| `python3 tests/test_zaya_tokenizer_required.py` | passed |
+| `python3 -m flake8 conversion/zaya.py tests/test_zaya_tokenizer_required.py` | 0 findings |
+| `git diff --check` | passed |
