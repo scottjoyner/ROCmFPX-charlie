@@ -218,3 +218,34 @@ byte 2: v2[5:4] | v3[5:0]<<2
 | `test-mul-mat-f32-bf16` on ROCm0 | PASS after fix; FAIL (error 153.25) before fix |
 | `test-backend-ops test -b ROCm0 -o MUL_MAT` | 1327/1327 passed |
 | `test-backend-ops test -b ROCm0 -o MUL_MAT_ID` | 1320/1320 passed |
+
+## Session 004 — 2026-11-28
+
+**Scope:** CPU-only CI hardening: fix the red flake8 job and guard the earlier master→main workflow-trigger fix against regression.
+
+### `gguf-py/gguf/constants.py`, `gguf-py/gguf/gguf_writer.py`
+
+| Fix | Detail |
+|-----|--------|
+| E301 blank lines | Added the three missing blank lines (`Keys.HyperConnection.LOW_RANK` → `Keys.PLE`, `add_hyper_connection_low_rank` → `add_ple_layers`, `add_ple_image_token_id` → `add_attention_scale`). These were the only flake8 findings and made the `flake8 Lint` workflow fail on every Python change. |
+
+### `.github/workflows/python-lint.yml`
+
+| Fix | Detail |
+|-----|--------|
+| Lint coverage | Extended the flake8 `path:` list with `gguf_writer.py`, `test_nvfp4.py` and `test_reader.py`, so the files fixed here and the recently added GGUF contract/reader tests are checked by CI. |
+
+### `.github/workflows/check-workflow-triggers.yml`
+
+| Fix | Detail |
+|-----|--------|
+| Branch-trigger regression check | New lightweight workflow (push/PR touching `.github/workflows/*.yml`, plus `workflow_dispatch`) that scans every active workflow for `master` in `branches:` filters and for `refs/heads/master` expressions, failing with file:line details. Protects the 9123ccc master→main fix. |
+
+### Validation
+
+| Check | Result |
+|-------|--------|
+| `python3 -m flake8` on the six newly covered files | passed (0 findings) |
+| Guard embedded Python against current `.github/workflows/*.yml` | passed |
+| Guard against a synthetic workflow with `branches: [master]` | failed as expected |
+| YAML parse of new workflow, `git diff --check` | passed |
